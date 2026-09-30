@@ -1,0 +1,7 @@
+[package]
+name = "littera-ir"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+littera-ast = { path = "../littera-ast" }
