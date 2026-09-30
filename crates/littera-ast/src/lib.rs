@@ -1,7 +1,3 @@
-//! AST normatif de Littéra.
-//!
-//! Cette crate ne dépend ni du frontend textuel ni d'un backend particulier.
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
     pub name: String,
@@ -23,6 +19,8 @@ pub struct EventBlock {
 pub enum Statement {
     Display(Expression),
     Ask { question: Expression, target: Identifier },
+    Let { name: Identifier, value: Expression },
+    Return(Expression),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
