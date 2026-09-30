@@ -1,24 +1,161 @@
-(* Grammaire initiale simplifiée. Elle sera étendue avec les productions du langage complet. *)
+(* Grammaire normative du frontend Littéra 0.1.
+   Les mots réservés sont indiqués entre guillemets.
+   Les espaces et retours à la ligne hors chaînes sont ignorés sauf
+   comme séparateurs de constructions littéraires. *)
 
-programme = déclaration_application, bloc_principal ;
+programme =
+    "application", chaîne, séparateur,
+    { élément }, fin ;
 
-déclaration_application = "application", chaîne ;
+élément =
+      événement_démarrage
+    | fonction
+    | bloc_données
+    | déclaration_constante ;
 
-bloc_principal = événement_démarrage, { instruction } ;
+événement_démarrage =
+    "Lorsque", "l'application", "commence",
+    { ponctuation }, { instruction } ;
 
-événement_démarrage = "Lorsque", "l'application", "commence", [ ponctuation ] ;
+fonction =
+    "fonction", identifiant, "(", paramètres, ")", type_retour, bloc ;
+
+paramètres =
+    [ paramètre, { ",", paramètre } ] ;
+
+paramètre =
+    identifiant, ":", type ;
+
+type_retour =
+      "retourne", type
+    | [ ":", type ] ;
+
+bloc_données =
+    ("données" | "donnees"), "{",
+    { structure },
+    "}" ;
+
+structure =
+    identifiant, "{",
+    { champ },
+    "}" ;
+
+champ =
+    identifiant, ":", type, { fin_instruction } ;
+
+déclaration_constante =
+    "constante", identifiant, "=", expression, fin_instruction ;
 
 instruction =
       instruction_affichage
-    | instruction_demande ;
+    | instruction_demande
+    | instruction_mémorisation
+    | instruction_affectation
+    | instruction_retour
+    | instruction_condition
+    | instruction_boucle
+    | instruction_pour
+    | expression ;
 
 instruction_affichage =
-    "elle", "affiche", chaîne, [ ponctuation ] ;
+    "elle", "affiche", expression ;
 
 instruction_demande =
-    "elle", "demande", chaîne,
-    "et", "mémorise", "la", "réponse", "dans", chaîne,
-    [ ponctuation ] ;
+    "elle", "demande", expression,
+    "et", "mémorise", "la", "réponse", "dans", identifiant ;
 
-chaîne = guillemet, { caractère }, guillemet ;
-ponctuation = "." | "," | ";" ;
+instruction_mémorisation =
+    ("mémorise" | "memorise"), expression, "dans", identifiant ;
+
+instruction_affectation =
+    identifiant, "=", expression ;
+
+instruction_retour =
+    "retourne", [ expression ] ;
+
+instruction_condition =
+    "si", expression, bloc,
+    [ "sinon", bloc ] ;
+
+instruction_boucle =
+    "tant", "que", expression, bloc ;
+
+instruction_pour =
+    "pour", "chaque", identifiant, "dans", expression, bloc ;
+
+bloc =
+    "{", { instruction, fin_instruction }, "}" ;
+
+expression =
+    expression_ou ;
+
+expression_ou =
+    expression_et, { "ou", expression_et } ;
+
+expression_et =
+    expression_égalité, { "et", expression_égalité } ;
+
+expression_égalité =
+    expression_comparaison,
+    { ("==" | "!="), expression_comparaison } ;
+
+expression_comparaison =
+    expression_terme,
+    { ("<" | "<=" | ">" | ">="), expression_terme } ;
+
+expression_terme =
+    expression_facteur,
+    { ("+" | "-"), expression_facteur } ;
+
+expression_facteur =
+    primaire,
+    { ("*" | "/"), primaire } ;
+
+primaire =
+      chaîne
+    | entier
+    | réel
+    | booléen
+    | identifiant
+    | appel
+    | accès_champ
+    | "(", expression, ")" ;
+
+appel =
+    identifiant, "(", [ expression, { ",", expression } ], ")" ;
+
+accès_champ =
+    primaire, ".", identifiant ;
+
+type =
+      identifiant
+    | "liste", [ "de" ], type
+    | "optionnel", type
+    | ("résultat" | "resultat"), type, [ "ou", type ] ;
+
+booléen =
+    "vrai" | "faux" ;
+
+identifiant =
+    lettre, { lettre | chiffre | "_" | "-" | "'" | "’" } ;
+
+chaîne =
+    guillemet, { caractère }, guillemet ;
+
+entier =
+    chiffre, { chiffre } ;
+
+réel =
+    entier, ".", chiffre, { chiffre } ;
+
+fin_instruction =
+    "." | "," | ";" | retour_ligne ;
+
+ponctuation =
+    "." | "," | ";" ;
+
+séparateur =
+    { espace | retour_ligne } ;
+
+fin =
+    fin_de_source ;
