@@ -128,8 +128,17 @@ pub fn lex(source: &str) -> Result<Vec<Token>, LexError> {
             while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
                 value.push(bytes[i] as char); i += 1; column += 1;
             }
-            let number = value.parse().unwrap();
-            tokens.push(Token { kind: TokenKind::Integer(number), span: Span { start,end:i,line,column:start_col }});
+            if i + 1 < bytes.len() && bytes[i] as char == '.' && (bytes[i + 1] as char).is_ascii_digit() {
+                value.push('.');
+                i += 1; column += 1;
+                while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
+                    value.push(bytes[i] as char); i += 1; column += 1;
+                }
+                tokens.push(Token { kind: TokenKind::Real(value), span: Span { start,end:i,line,column:start_col }});
+            } else {
+                let number = value.parse().unwrap();
+                tokens.push(Token { kind: TokenKind::Integer(number), span: Span { start,end:i,line,column:start_col }});
+            }
             continue;
         }
 
