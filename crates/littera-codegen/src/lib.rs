@@ -28,7 +28,7 @@ fn generate_block(out: &mut String, block: &Block, depth: usize) {
         Block::Print(v) => out.push_str(&format!("{i}println!(\"{{}}\", {});\n", expr(v))),
         Block::ReadLine { target, prompt } => {
             out.push_str(&format!("{i}println!(\"{{}}\", {});\n", expr(prompt)));
-            out.push_str(&format!("{i}print!(\"> ");\n{i}io::stdout().flush().unwrap();\n"));
+            out.push_str(&format!("{i}print!(\"> \");\n{i}io::stdout().flush().unwrap();\n"));
             out.push_str(&format!("{i}let mut {target} = String::new();\n"));
             out.push_str(&format!("{i}io::stdin().read_line(&mut {target}).unwrap();\n"));
             out.push_str(&format!("{i}let {target} = {target}.trim().to_string();\n"));
