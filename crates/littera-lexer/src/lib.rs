@@ -155,7 +155,7 @@ mod tests {
     use super::*;
     #[test]
     fn lex_french_program() {
-        let tokens = lex("application "Bonjour"\nLorsque l’application commence,\nelle affiche "Salut".").unwrap();
+        let tokens = lex(r#"application "Bonjour"\nLorsque l’application commence,\nelle affiche "Salut"."#).unwrap();
         assert!(tokens.iter().any(|t| matches!(&t.kind, TokenKind::String(v) if v == "Bonjour")));
     }
 }
