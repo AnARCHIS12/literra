@@ -1,0 +1,4 @@
+application "Bonjour"
+
+Lorsque l'application commence,
+elle affiche "Bonjour, monde !".
