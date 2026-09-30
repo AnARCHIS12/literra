@@ -17,6 +17,7 @@ pub enum TokenKind {
     Word(String),
     String(String),
     Integer(i64),
+    Real(String),
     Dot,
     Comma,
     Semicolon,
