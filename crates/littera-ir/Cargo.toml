@@ -5,3 +5,4 @@ edition = "2021"
 
 [dependencies]
 littera-ast = { path = "../littera-ast" }
+littera-types = { path = "../littera-types" }
