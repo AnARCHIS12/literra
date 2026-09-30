@@ -2,23 +2,37 @@
 
 ## Version
 
-Spécification initiale de conception : 0.1.
+Spécification 0.1 — frontend compilable.
 
-Cette version décrit l'architecture cible. Les éléments marqués comme futurs ne sont pas encore des fonctionnalités garanties par le compilateur actuel.
+Le dépôt contient désormais une chaîne de compilation fonctionnelle pour le sous-ensemble défini par `spec/grammar.ebnf`. Les fonctionnalités web, graphiques, mobiles et les bibliothèques système complètes restent des étapes de construction du langage, et ne sont pas présentées comme déjà implémentées.
 
 ## Grammaire
 
-La grammaire normative sera publiée sous forme EBNF dans `spec/grammar.ebnf`.
+La grammaire normative est publiée dans `spec/grammar.ebnf`.
 
-La prose littéraire n'est pas analysée par un modèle d'IA et ne dépend d'aucun service distant. Les phrases valides sont reconnues par le parser.
+La prose littéraire n'est pas analysée par un modèle d'IA et ne dépend d'aucun service distant. Les constructions valides sont reconnues par un analyseur syntaxique déterministe.
+
+## Pipeline normatif
+
+    .lit
+      -> lexeur
+      -> analyse syntaxique
+      -> AST Littéra
+      -> analyse sémantique
+      -> système de types
+      -> Littéra IR
+      -> backend
+      -> cible
+
+Le backend natif actuel génère du Rust comme étape de génération de code, mais Rust n'est pas la définition sémantique de Littéra. L'IR est une couche indépendante destinée à accueillir plusieurs backends.
 
 ## Compatibilité
 
 Une version majeure peut modifier la grammaire ou la sémantique.
 
-Une version mineure ajoute des constructions compatibles.
+Une version mineure ajoute des constructions compatibles lorsque cela est possible.
 
-Les programmes peuvent déclarer une version :
+Les programmes pourront déclarer explicitement leur version avec une construction normative future :
 
     langage Littéra 1
 
@@ -32,8 +46,8 @@ Les programmes peuvent déclarer une version :
 6. Lisibilité humaine.
 7. Aucun service distant obligatoire.
 8. Aucun runtime propriétaire obligatoire.
-9. Les performances doivent rester mesurables.
-10. Le langage doit rester utilisable par des développeurs expérimentés.
+9. Performances mesurables.
+10. Utilisabilité par des développeurs expérimentés.
 
 ## Ce que Littéra n'est pas
 
@@ -44,10 +58,37 @@ Littéra n'est pas :
 - une surcouche de Rust ;
 - un simple moteur de templates.
 
-Le texte source possède une sémantique propre et stable.
+Le texte source possède une syntaxe et une sémantique propres.
+
+## État d'implémentation
+
+Le frontend actuel couvre notamment :
+- programmes et point d'entrée ;
+- fonctions et paramètres typés ;
+- structures et champs ;
+- constantes ;
+- affichage et saisie ;
+- variables et affectations ;
+- retours ;
+- conditions ;
+- boucles ;
+- appels de fonctions ;
+- accès aux champs ;
+- expressions arithmétiques, comparaisons et booléens ;
+- types primitifs et types composés de base ;
+- IR indépendante du backend ;
+- génération native initiale.
+
+Les prochaines étapes doivent transformer cette base en plateforme générale : bibliothèque standard, modules et paquets, serveur HTTP, JSON, accès aux données, asynchronisme, GUI, WebAssembly, Android, LSP, formatage, gestionnaire de paquets, ABI et tests de conformité.
 
 ## Évolution
 
-Le compilateur actuel constitue le jalon 0.1 du frontend expérimental.
-
-La prochaine étape de développement consiste à séparer le prototype initial en crates et à introduire l'AST et l'IR normatifs.
+Le compilateur doit évoluer par incréments vérifiables. Une fonctionnalité n'est considérée comme implémentée que lorsqu'elle possède :
+- une syntaxe spécifiée ;
+- une représentation AST ;
+- une sémantique définie ;
+- une validation de types si nécessaire ;
+- une représentation IR ;
+- au moins un backend fonctionnel ;
+- des tests automatisés ;
+- une documentation correspondante.
