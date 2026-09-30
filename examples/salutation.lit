@@ -1,0 +1,5 @@
+application "Salutation"
+
+Lorsque l'application commence,
+elle demande "Comment vous appelez-vous ?" et mémorise la réponse dans "nom".
+elle affiche "Bonjour, {nom} !".
