@@ -24,6 +24,21 @@ pub enum TokenKind {
     Newline,
     LeftBrace,
     RightBrace,
+    LeftParen,
+    RightParen,
+    LeftBracket,
+    RightBracket,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Equal,
+    EqualEqual,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,8 +74,28 @@ pub fn lex(source: &str) -> Result<Vec<Token>, LexError> {
             ':' => Some(TokenKind::Colon),
             '{' => Some(TokenKind::LeftBrace),
             '}' => Some(TokenKind::RightBrace),
+            '(' => Some(TokenKind::LeftParen),
+            ')' => Some(TokenKind::RightParen),
+            '[' => Some(TokenKind::LeftBracket),
+            ']' => Some(TokenKind::RightBracket),
+            '+' => Some(TokenKind::Plus),
+            '-' => Some(TokenKind::Minus),
+            '*' => Some(TokenKind::Star),
+            '/' => Some(TokenKind::Slash),
             _ => None,
         };
+        if c == '=' || c == '!' || c == '<' || c == '>' {
+            let kind = if i + 1 < bytes.len() && bytes[i + 1] as char == '=' {
+                let k = match c { '=' => TokenKind::EqualEqual, '!' => TokenKind::NotEqual, '<' => TokenKind::LessEqual, '>' => TokenKind::GreaterEqual, _ => unreachable!() };
+                i += 2; column += 2; k
+            } else {
+                let k = match c { '=' => TokenKind::Equal, '<' => TokenKind::Less, '>' => TokenKind::Greater, _ => return Err(LexError { message: "Opérateur « ! » inattendu.".into(), span: Span { start,end:i+1,line,column:start_col } }) };
+                i += 1; column += 1; k
+            };
+            tokens.push(Token { kind, span: Span { start,end:i,line,column:start_col } });
+            continue;
+        }
+
         if let Some(kind) = simple {
             tokens.push(Token { kind, span: Span { start,end:i+1,line,column:start_col }});
             i += 1; column += 1; continue;
@@ -102,7 +137,7 @@ pub fn lex(source: &str) -> Result<Vec<Token>, LexError> {
             let mut value = String::new();
             while i < bytes.len() {
                 let ch = source[i..].chars().next().unwrap();
-                if !(ch.is_alphanumeric() || ch == '_' || ch == '-' || (ch as u32) >= 0x80) { break; }
+                if !(ch.is_alphanumeric() || ch == '_' || ch == '-' || ch == '\'' || ch == '’' || (ch as u32) >= 0x80) { break; }
                 value.push(ch);
                 i += ch.len_utf8(); column += 1;
             }
