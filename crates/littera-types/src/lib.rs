@@ -1,5 +1,3 @@
-//! Système de types public de Littéra.
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
     Texte,
