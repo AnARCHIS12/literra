@@ -1,0 +1,24 @@
+(* Grammaire initiale simplifiée. Elle sera étendue avec les productions du langage complet. *)
+
+programme = déclaration_application, bloc_principal ;
+
+déclaration_application = "application", chaîne ;
+
+bloc_principal = événement_démarrage, { instruction } ;
+
+événement_démarrage = "Lorsque", "l'application", "commence", [ ponctuation ] ;
+
+instruction =
+      instruction_affichage
+    | instruction_demande ;
+
+instruction_affichage =
+    "elle", "affiche", chaîne, [ ponctuation ] ;
+
+instruction_demande =
+    "elle", "demande", chaîne,
+    "et", "mémorise", "la", "réponse", "dans", chaîne,
+    [ ponctuation ] ;
+
+chaîne = guillemet, { caractère }, guillemet ;
+ponctuation = "." | "," | ";" ;
