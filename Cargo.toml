@@ -1,0 +1,10 @@
+[package]
+name = "littera"
+version = "0.1.0"
+edition = "2021"
+description = "Compilateur du langage de programmation Littéra"
+license = "AGPL-3.0-or-later"
+
+[[bin]]
+name = "littera"
+path = "src/main.rs"
