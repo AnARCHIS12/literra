@@ -19,6 +19,10 @@ struct FunctionSignature {
 pub fn analyze(program: &Program) -> Result<HashMap<String, Type>, SemanticError> {
     let mut analyzer = Analyzer::new();
 
+    if !program.items.iter().any(|item| matches!(item, Item::Start(_))) {
+        return Err(SemanticError { message: "Le programme doit définir un bloc « Lorsque l’application commence ».".into() });
+    }
+
     for item in &program.items {
         match item {
             Item::Structure(s) => {
