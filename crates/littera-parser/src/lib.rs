@@ -165,7 +165,7 @@ impl Parser {
 
         if self.peek_phrase(&["elle", "demande"]) {
             self.pos += 2;
-            let question = self.expression()?;
+            let question = self.primary()?;
             self.expect_word("et")?;
             self.expect_word("mémorise")?;
             self.expect_word("la")?;
