@@ -328,6 +328,7 @@ impl Parser {
         let mut value = match self.next_kind() {
             Some(TokenKind::String(v)) => Expression::Text(v),
             Some(TokenKind::Integer(v)) => Expression::Integer(v),
+            Some(TokenKind::Real(v)) => Expression::Real(v),
             Some(TokenKind::Word(v)) if v == "vrai" => Expression::Boolean(true),
             Some(TokenKind::Word(v)) if v == "faux" => Expression::Boolean(false),
             Some(TokenKind::Word(v)) => Expression::Name(Identifier(v)),
