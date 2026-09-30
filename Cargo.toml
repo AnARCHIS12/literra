@@ -27,3 +27,5 @@ path = "src/main.rs"
 littera-ast = { path = "crates/littera-ast" }
 littera-parser = { path = "crates/littera-parser" }
 littera-semantics = { path = "crates/littera-semantics" }
+littera-ir = { path = "crates/littera-ir" }
+littera-codegen = { path = "crates/littera-codegen" }
