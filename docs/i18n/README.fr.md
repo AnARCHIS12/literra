@@ -51,10 +51,10 @@ En version 0.2, les phrases s'écrivent en français. Toutes les tournures connu
 
 ```text
 littera verifier <teksto.lit>
-littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--sans-navigateur]
+littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--relais <ip>] [--sans-navigateur]
 ```
 
-Les données sont dans le dossier `<texte>.donnees/`, à côté du texte : sauvegardez-le. Par défaut, seul votre ordinateur atteint l'application. Avec `--hote 0.0.0.0`, le réseau local y accède, sans chiffrement ; pour Internet, placez-la derrière un accès HTTPS. Tout le monde peut créer un compte membre.
+Les données sont dans le dossier `<texte>.donnees/`, à côté du texte : sauvegardez-le. Par défaut, seul votre ordinateur atteint l'application. Avec `--hote 0.0.0.0`, le réseau local y accède, sans chiffrement ; pour Internet, placez-la derrière un accès HTTPS. Tout le monde peut créer un compte membre. Derrière un relais HTTPS, ajoutez `--relais <son adresse>` pour que les limites s'appliquent à chaque personne séparément.
 
 ## Compatibilité
 

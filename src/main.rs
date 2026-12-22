@@ -13,6 +13,7 @@ const USAGE: &str = "Littéra
       --hote <adresse>            127.0.0.1 par défaut ; 0.0.0.0 pour le réseau local
       --domaine <nom>         nom accepté sur le réseau (avec --hote)
       --https                 l'accès passe par HTTPS : cookie protégé
+      --relais <adresse>      relais de confiance qui annonce l'adresse des visiteurs
       --sans-navigateur";
 
 struct Options {
@@ -21,6 +22,7 @@ struct Options {
     navigateur: bool,
     domaines: Vec<String>,
     https: bool,
+    relais: Option<IpAddr>,
 }
 
 #[tokio::main]
@@ -48,7 +50,7 @@ async fn main() -> ExitCode {
 }
 
 fn options(mut args: &[&str]) -> Option<Options> {
-    let mut o = Options { hote: IpAddr::from([127, 0, 0, 1]), port: 8080, navigateur: true, domaines: Vec::new(), https: false };
+    let mut o = Options { hote: IpAddr::from([127, 0, 0, 1]), port: 8080, navigateur: true, domaines: Vec::new(), https: false, relais: None };
     loop {
         args = match args {
             [] => return Some(o),
@@ -62,6 +64,10 @@ fn options(mut args: &[&str]) -> Option<Options> {
             }
             ["--domaine", v, r @ ..] => {
                 o.domaines.push((*v).to_owned());
+                r
+            }
+            ["--relais", v, r @ ..] => {
+                o.relais = Some(v.parse().ok()?);
                 r
             }
             ["--port", v, r @ ..] => {
@@ -130,7 +136,7 @@ async fn ouvrir(texte: &Path, o: Options) -> Result<(), String> {
     let dossier = dossier_des_donnees(texte);
     let nom = appli.nom.clone();
     let local = o.hote.is_loopback();
-    let moteur = littera_moteur::ouvrir(appli, &dossier, littera_moteur::Reglages { local, domaines: o.domaines.clone(), https: o.https })?;
+    let moteur = littera_moteur::ouvrir(appli, &dossier, littera_moteur::Reglages { local, domaines: o.domaines.clone(), https: o.https, relais: o.relais })?;
     let ecoute = ecouter(&o).await?;
     let port = ecoute.local_addr().map_err(|e| e.to_string())?.port();
     let adresse = format!("http://localhost:{port}");

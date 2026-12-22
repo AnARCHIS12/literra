@@ -243,7 +243,7 @@ async fn le_nombre_de_fiches_est_borne() {
 
 #[tokio::test]
 async fn sur_le_reseau_seuls_les_adresses_et_les_domaines_annonces_passent() {
-    let reglages = littera_moteur::Reglages { local: false, domaines: vec!["livres.example".into()], https: true };
+    let reglages = littera_moteur::Reglages { local: false, domaines: vec!["livres.example".into()], https: true, relais: None };
     let b = banc_de("reseau", TEXTE, reglages);
     for (hote, attendu) in [("192.168.1.5:8080", StatusCode::OK), ("livres.example", StatusCode::OK), ("pirate.example", StatusCode::FORBIDDEN)] {
         let r = Request::builder().uri("/api/appli").header("host", hote).body(Body::empty()).unwrap();
@@ -330,4 +330,75 @@ async fn les_reponses_protegees_ne_sont_pas_gardees_en_cache() {
     let r = Request::builder().uri("/api/appli").header("host", "localhost").body(Body::empty()).unwrap();
     let reponse = b.routeur.clone().oneshot(r).await.unwrap();
     assert_eq!(reponse.headers()["cache-control"], "private, no-store");
+}
+
+/// Une requête venue de `pair`, avec éventuellement l'adresse annoncée par un relais.
+async fn via(b: &Banc, pair: &str, annonce: Option<&str>, chemin: &str, corps: Value) -> StatusCode {
+    let mut r = Request::builder().method("POST").uri(chemin).header("host", "localhost").header("x-littera", "1").header("content-type", "application/json");
+    if let Some(a) = annonce {
+        r = r.header("x-forwarded-for", a);
+    }
+    let mut r = r.body(Body::from(corps.to_string())).unwrap();
+    r.extensions_mut().insert(axum::extract::ConnectInfo(std::net::SocketAddr::new(pair.parse().unwrap(), 40_000)));
+    envoyer(b, r).await.statut
+}
+
+fn mauvais() -> Value {
+    json!({"nom": "Louise", "mot_de_passe": "mauvais-mot-de-passe"})
+}
+
+fn bon() -> Value {
+    json!({"nom": "Louise", "mot_de_passe": "un-mot-de-passe-long"})
+}
+
+fn nouveau(nom: &str) -> Value {
+    json!({"nom": nom, "mot_de_passe": "un-mot-de-passe-long"})
+}
+
+#[tokio::test]
+async fn une_fois_freine_un_nom_pris_ne_se_revele_plus() {
+    let b = banc("nom-pris");
+    responsable(&b).await;
+    for i in 0..30 {
+        via(&b, "10.0.0.66", None, "/api/inscription", nouveau(&format!("robot-{i}"))).await;
+    }
+    assert_eq!(via(&b, "10.0.0.66", None, "/api/inscription", nouveau("Louise")).await, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn les_adresses_ipv6_d_un_meme_reseau_comptent_ensemble() {
+    let b = banc("ipv6");
+    responsable(&b).await;
+    let mut dernier = StatusCode::OK;
+    for i in 0..11 {
+        dernier = via(&b, &format!("2001:db8:1:2::{i:x}"), None, "/api/connexion", mauvais()).await;
+    }
+    assert_eq!(dernier, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(via(&b, "2001:db8:1:3::1", None, "/api/connexion", bon()).await, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn beaucoup_d_adresses_ralentissent_sans_verrouiller_le_compte() {
+    let b = banc("reparti");
+    responsable(&b).await;
+    for i in 0..101 {
+        via(&b, &format!("10.0.{}.1", i / 9), None, "/api/connexion", mauvais()).await;
+    }
+    assert_eq!(via(&b, "10.9.9.9", None, "/api/connexion", bon()).await, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn seul_le_relais_declare_peut_annoncer_une_adresse() {
+    let reglages = littera_moteur::Reglages { local: true, relais: Some("10.0.0.2".parse().unwrap()), ..Default::default() };
+    let b = banc_de("relais", TEXTE, reglages);
+    responsable(&b).await;
+    for _ in 0..12 {
+        via(&b, "10.0.0.2", Some("198.51.100.66"), "/api/connexion", mauvais()).await;
+    }
+    assert_eq!(via(&b, "10.0.0.2", Some("198.51.100.1"), "/api/connexion", bon()).await, StatusCode::NO_CONTENT);
+    assert_eq!(via(&b, "10.0.0.2", Some("faux, 198.51.100.66"), "/api/connexion", bon()).await, StatusCode::TOO_MANY_REQUESTS);
+    for i in 0..12 {
+        via(&b, "203.0.113.9", Some(&format!("198.51.100.{i}")), "/api/connexion", mauvais()).await;
+    }
+    assert_eq!(via(&b, "203.0.113.9", Some("198.51.100.200"), "/api/connexion", bon()).await, StatusCode::TOO_MANY_REQUESTS);
 }

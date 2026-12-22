@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 
 pub const DUREE_SESSION: u64 = 30 * 24 * 3600;
 const FENETRE: Duration = Duration::from_secs(300);
+const COMPTEURS_MAXIMAUX: usize = 20_000;
 
 pub fn alea(octets: usize) -> String {
     (0..octets).map(|_| format!("{:02x}", rand::random::<u8>())).collect()
@@ -54,7 +55,12 @@ impl Frein {
     pub fn essayer(&self, nom: &str) -> bool {
         let mut essais = self.compteurs.lock().unwrap_or_else(|e| e.into_inner());
         essais.retain(|_, (_, depuis)| depuis.elapsed() < FENETRE);
-        let (n, _) = essais.entry(nom.to_ascii_lowercase()).or_insert((0, Instant::now()));
+        let cle = nom.to_ascii_lowercase();
+        // Table pleine : un nouveau venu est refusé plutôt que de grossir sans fin.
+        if essais.len() >= COMPTEURS_MAXIMAUX && !essais.contains_key(&cle) {
+            return false;
+        }
+        let (n, _) = essais.entry(cle).or_insert((0, Instant::now()));
         *n += 1;
         *n <= self.essais
     }

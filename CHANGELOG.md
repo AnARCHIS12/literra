@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Option `--relais` ; les réseaux IPv6 comptent pour une adresse ; une attaque répartie ralentit sans verrouiller.
 - Les freins suivent l’adresse : un tiers ne verrouille plus un compte ; les images abandonnées sont effacées ; rien de protégé n’est gardé en cache.
 - Freins contre les essais et inscriptions en rafale, quotas, images soumises aux droits de leur fiche, options `--domaine` et `--https`.
 

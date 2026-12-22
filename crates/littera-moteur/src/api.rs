@@ -1,6 +1,6 @@
 //! API JSON de l'application.
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -25,6 +25,7 @@ pub const FICHES_MAXIMALES: usize = 2000;
 const IMAGES_MAXIMALES: u64 = 500 * 1024 * 1024;
 /// Argon2 prend environ 19 Mio : deux calculs à la fois au plus.
 const HACHAGES: usize = 2;
+const LENTEUR: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[derive(Default)]
 pub struct Reglages {
@@ -34,6 +35,8 @@ pub struct Reglages {
     pub domaines: Vec<String>,
     /// L'accès est chiffré : le cookie ne doit jamais circuler en clair.
     pub https: bool,
+    /// Adresse du relais dont on croit l'en-tête `X-Forwarded-For`.
+    pub relais: Option<std::net::IpAddr>,
 }
 
 pub struct Etat {
@@ -180,9 +183,23 @@ struct Identite {
     code: Option<String>,
 }
 
-/// Derrière un relais, toutes les personnes partagent son adresse.
-fn adresse(extensions: &Extensions) -> String {
-    extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string()).unwrap_or_default()
+/// Qui parle : l'adresse de la connexion, ou celle que le relais déclaré annonce en dernier.
+fn adresse(etat: &Etat, extensions: &Extensions, entetes: &HeaderMap) -> String {
+    let Some(pair) = extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_canonical()) else {
+        return String::new();
+    };
+    let annoncee = (etat.reglages.relais == Some(pair))
+        .then(|| entetes.get_all("x-forwarded-for").iter().last()?.to_str().ok()?.rsplit(',').next()?.trim().parse::<IpAddr>().ok())
+        .flatten();
+    groupe(annoncee.map_or(pair, |a| a.to_canonical()))
+}
+
+/// Une machine dispose d'un réseau IPv6 entier (/64) : il compte pour une seule adresse.
+fn groupe(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => Ipv6Addr::from(u128::from(v6) & (u128::MAX << 64)).to_string(),
+    }
 }
 
 fn freiner(passe: bool) -> Result<(), Refus> {
@@ -197,7 +214,7 @@ async fn ouvrir_session(etat: &Etat, compte: i64) -> Result<Response, Refus> {
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
 }
 
-async fn inscription(State(etat): Partage, extensions: Extensions, Json(i): Json<Identite>) -> Result<Response, Refus> {
+async fn inscription(State(etat): Partage, extensions: Extensions, entetes: HeaderMap, Json(i): Json<Identite>) -> Result<Response, Refus> {
     let nom = i.nom.trim();
     let trompeur = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
     if nom.chars().any(trompeur) || !(2..=40).contains(&nom.chars().count()) || !(10..=200).contains(&i.mot_de_passe.len()) {
@@ -207,11 +224,12 @@ async fn inscription(State(etat): Partage, extensions: Extensions, Json(i): Json
     if installation && (etat.code.is_none() || i.code.as_deref().map(str::trim) != etat.code.as_deref()) {
         return Err(Refus(StatusCode::FORBIDDEN, "code"));
     }
+    // Le frein passe avant la recherche du nom : une fois freiné, on n'apprend plus rien.
+    if !installation {
+        freiner(etat.inscriptions.essayer(&adresse(&etat, &extensions, &entetes)))?;
+    }
     if etat.base.empreinte(nom).map_err(interne)?.is_some() {
         return Err(Refus(StatusCode::CONFLICT, "nom_pris"));
-    }
-    if !installation {
-        freiner(etat.inscriptions.essayer(&adresse(&extensions)))?;
     }
     let mot = i.mot_de_passe.clone();
     let _place = etat.hachages.acquire().await.map_err(interne)?;
@@ -221,17 +239,21 @@ async fn inscription(State(etat): Partage, extensions: Extensions, Json(i): Json
     ouvrir_session(&etat, compte).await
 }
 
-async fn connexion(State(etat): Partage, extensions: Extensions, Json(i): Json<Identite>) -> Result<Response, Refus> {
+async fn connexion(State(etat): Partage, extensions: Extensions, entetes: HeaderMap, Json(i): Json<Identite>) -> Result<Response, Refus> {
     let nom = i.nom.trim().to_owned();
     if nom.len() > 160 || i.mot_de_passe.len() > 200 {
         return Err(INVALIDE);
     }
     // Le même frein s'applique que le compte existe ou non. L'adresse passe d'abord :
     // elle borne le nombre de compteurs qu'une seule machine peut créer.
-    let couple = format!("{}\n{nom}", adresse(&extensions));
-    freiner(etat.par_adresse.essayer(&adresse(&extensions)))?;
+    let qui = adresse(&etat, &extensions, &entetes);
+    let couple = format!("{qui}\n{nom}");
+    freiner(etat.par_adresse.essayer(&qui))?;
     freiner(etat.par_adresse_et_nom.essayer(&couple))?;
-    freiner(etat.par_compte.essayer(&nom))?;
+    // Attaque répartie sur beaucoup d'adresses : on ralentit, sans verrouiller le compte.
+    if !etat.par_compte.essayer(&nom) {
+        tokio::time::sleep(LENTEUR).await;
+    }
     let (compte, empreinte) = match etat.base.empreinte(&nom).map_err(interne)? {
         Some((id, empreinte)) => (Some(id), empreinte),
         None => (None, etat.leurre.get_or_try_init(|| async { comptes::leurre() }).await.map_err(interne)?.clone()),

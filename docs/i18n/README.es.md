@@ -51,10 +51,10 @@ En la versión 0.2 las frases se escriben en francés. Todos los giros conocidos
 
 ```text
 littera verifier <teksto.lit>
-littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--sans-navigateur]
+littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--relais <ip>] [--sans-navigateur]
 ```
 
-Los datos están en la carpeta `<texto>.donnees/` junto al texto: haz una copia de seguridad. De forma predeterminada solo tu ordenador accede a la aplicación. Con `--hote 0.0.0.0` accede la red local, sin cifrado; para Internet, ponla detrás de un acceso HTTPS. Cualquiera puede crear una cuenta de miembro.
+Los datos están en la carpeta `<texto>.donnees/` junto al texto: haz una copia de seguridad. De forma predeterminada solo tu ordenador accede a la aplicación. Con `--hote 0.0.0.0` accede la red local, sin cifrado; para Internet, ponla detrás de un acceso HTTPS. Cualquiera puede crear una cuenta de miembro. Detrás de un relé HTTPS, añade `--relais <su dirección>` para que los límites se apliquen a cada persona por separado.
 
 ## Compatibilidad
 

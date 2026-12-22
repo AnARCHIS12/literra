@@ -51,10 +51,10 @@ La frazoj de versio 0.2 estas skribataj en la franca. Ĉiuj konataj turnoj: [doc
 
 ```text
 littera verifier <teksto.lit>
-littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nomo>] [--https] [--sans-navigateur]
+littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nomo>] [--https] [--relais <adreso>] [--sans-navigateur]
 ```
 
-La datumoj estas en la dosierujo `<teksto>.donnees/` apud la teksto: savkopiu ĝin. Defaŭlte nur via komputilo atingas la aplikaĵon. Kun `--hote 0.0.0.0` la loka reto atingas ĝin, sen ĉifrado; por Interreto, metu ĝin malantaŭ HTTPS-aliron. Ĉiu povas krei membran konton.
+La datumoj estas en la dosierujo `<teksto>.donnees/` apud la teksto: savkopiu ĝin. Defaŭlte nur via komputilo atingas la aplikaĵon. Kun `--hote 0.0.0.0` la loka reto atingas ĝin, sen ĉifrado; por Interreto, metu ĝin malantaŭ HTTPS-aliron. Ĉiu povas krei membran konton. Malantaŭ HTTPS-relajso, aldonu `--relais <ĝia adreso>`, por ke la limoj validu por ĉiu vizitanto aparte.
 
 ## Kongrueco
 

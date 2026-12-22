@@ -51,10 +51,10 @@ In version 0.2 the sentences are written in French. All known phrasings: [docs/t
 
 ```text
 littera verifier <teksto.lit>
-littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--sans-navigateur]
+littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nom>] [--https] [--relais <ip>] [--sans-navigateur]
 ```
 
-Data lives in the `<text>.donnees/` folder next to the text: back it up. By default only your computer can reach the application. With `--hote 0.0.0.0` the local network can, without encryption; for the Internet, put it behind HTTPS. Anyone can create a member account.
+Data lives in the `<text>.donnees/` folder next to the text: back it up. By default only your computer can reach the application. With `--hote 0.0.0.0` the local network can, without encryption; for the Internet, put it behind HTTPS. Anyone can create a member account. Behind an HTTPS relay, add `--relais <its address>` so that limits apply to each visitor separately.
 
 ## Compatibility
 
