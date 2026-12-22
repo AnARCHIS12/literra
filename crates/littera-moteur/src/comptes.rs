@@ -56,9 +56,10 @@ impl Frein {
         let mut essais = self.compteurs.lock().unwrap_or_else(|e| e.into_inner());
         essais.retain(|_, (_, depuis)| depuis.elapsed() < FENETRE);
         let cle = nom.to_ascii_lowercase();
-        // Table pleine : le plus ancien compteur cède sa place, personne n'est refusé pour autant.
+        // Table pleine : le compteur le moins chargé, puis le plus ancien, cède sa place.
+        // Un nouveau venu n'est jamais refusé, et un blocage ne s'efface pas sous un flot de noms.
         if essais.len() >= COMPTEURS_MAXIMAUX && !essais.contains_key(&cle) {
-            if let Some(ancien) = essais.iter().min_by_key(|(_, (_, depuis))| *depuis).map(|(k, _)| k.clone()) {
+            if let Some(ancien) = essais.iter().min_by_key(|(_, (n, depuis))| (*n, *depuis)).map(|(k, _)| k.clone()) {
                 essais.remove(&ancien);
             }
         }
@@ -102,5 +103,17 @@ mod tests {
         }
         assert!(frein.essayer("louise"));
         assert!(frein.compteurs.lock().unwrap().len() <= COMPTEURS_MAXIMAUX);
+    }
+
+    #[test]
+    fn un_flot_de_noms_inventes_n_efface_pas_un_blocage() {
+        let frein = Frein::nouveau(10);
+        for _ in 0..11 {
+            frein.essayer("louise");
+        }
+        for i in 0..COMPTEURS_MAXIMAUX + 10 {
+            frein.essayer(&format!("robot-{i}"));
+        }
+        assert!(!frein.essayer("louise"));
     }
 }
