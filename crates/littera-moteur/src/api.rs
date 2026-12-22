@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use tokio::sync::{Mutex, OnceCell, Semaphore};
 
-use crate::comptes::{self, Frein};
+use crate::comptes::{self, Connus, Frein};
 use crate::donnees::{Base, Compte, Ligne};
 use crate::{images, pages};
 
@@ -25,6 +25,7 @@ pub const FICHES_MAXIMALES: usize = 2000;
 const IMAGES_MAXIMALES: u64 = 500 * 1024 * 1024;
 /// Argon2 prend environ 19 Mio : deux calculs à la fois au plus.
 const HACHAGES: usize = 2;
+const FILE: usize = 8;
 const LENTEUR: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[derive(Default)]
@@ -50,6 +51,10 @@ pub struct Etat {
     par_compte: Frein,
     inscriptions: Frein,
     depots: Frein,
+    connus: Connus,
+    /// Les essais répartis passent un par un ; `attente` borne la file.
+    voie_lente: Mutex<()>,
+    attente: Semaphore,
     hachages: Semaphore,
     /// Garde ensemble le contrôle de la place et l'écriture d'une image.
     depot: Mutex<()>,
@@ -69,6 +74,9 @@ impl Etat {
             par_compte: Frein::nouveau(100),
             inscriptions: Frein::nouveau(30),
             depots: Frein::nouveau(60),
+            connus: Connus::default(),
+            voie_lente: Mutex::new(()),
+            attente: Semaphore::new(FILE),
             hachages: Semaphore::new(HACHAGES),
             depot: Mutex::new(()),
             leurre: OnceCell::new(),
@@ -206,6 +214,13 @@ fn freiner(passe: bool) -> Result<(), Refus> {
     passe.then_some(()).ok_or(Refus(StatusCode::TOO_MANY_REQUESTS, "attendre"))
 }
 
+async fn ralentir(etat: &Etat) -> Result<(), Refus> {
+    let _place = etat.attente.try_acquire().map_err(|_| Refus(StatusCode::TOO_MANY_REQUESTS, "attendre"))?;
+    let _tour = etat.voie_lente.lock().await;
+    tokio::time::sleep(LENTEUR).await;
+    Ok(())
+}
+
 async fn ouvrir_session(etat: &Etat, compte: i64) -> Result<Response, Refus> {
     let jeton = comptes::alea(32);
     etat.base.ouvrir_session(&comptes::empreinte_jeton(&jeton), compte, comptes::fin_de_session()).map_err(interne)?;
@@ -250,9 +265,10 @@ async fn connexion(State(etat): Partage, extensions: Extensions, entetes: Header
     let couple = format!("{qui}\n{nom}");
     freiner(etat.par_adresse.essayer(&qui))?;
     freiner(etat.par_adresse_et_nom.essayer(&couple))?;
-    // Attaque répartie sur beaucoup d'adresses : on ralentit, sans verrouiller le compte.
-    if !etat.par_compte.essayer(&nom) {
-        tokio::time::sleep(LENTEUR).await;
+    // Attaque répartie : au-delà du seuil, les adresses jamais vues passent au compte-gouttes.
+    // Une adresse qui s'est déjà connectée à ce compte n'est pas concernée.
+    if !etat.par_compte.essayer(&nom) && !etat.connus.contient(&couple) {
+        ralentir(&etat).await?;
     }
     let (compte, empreinte) = match etat.base.empreinte(&nom).map_err(interne)? {
         Some((id, empreinte)) => (Some(id), empreinte),
@@ -263,6 +279,7 @@ async fn connexion(State(etat): Partage, extensions: Extensions, entetes: Header
     let juste = tokio::task::spawn_blocking(move || comptes::verifier(&mot, &empreinte)).await.map_err(interne)?;
     let compte = compte.filter(|_| juste).ok_or(Refus(StatusCode::UNAUTHORIZED, "identifiants"))?;
     etat.par_adresse_et_nom.oublier(&couple);
+    etat.connus.retenir(&couple);
     ouvrir_session(&etat, compte).await
 }
 

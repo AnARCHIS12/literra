@@ -402,3 +402,38 @@ async fn seul_le_relais_declare_peut_annoncer_une_adresse() {
     }
     assert_eq!(via(&b, "203.0.113.9", Some("198.51.100.200"), "/api/connexion", bon()).await, StatusCode::TOO_MANY_REQUESTS);
 }
+
+async fn attaquer(b: &Banc) {
+    for i in 0..101 {
+        via(b, &format!("10.0.{}.1", i / 9), None, "/api/connexion", mauvais()).await;
+    }
+}
+
+#[tokio::test]
+async fn une_adresse_deja_connue_n_est_pas_ralentie() {
+    let b = banc("connue");
+    responsable(&b).await;
+    assert_eq!(via(&b, "10.7.7.7", None, "/api/connexion", bon()).await, StatusCode::NO_CONTENT);
+    attaquer(&b).await;
+    let debut = std::time::Instant::now();
+    assert_eq!(via(&b, "10.7.7.7", None, "/api/connexion", bon()).await, StatusCode::NO_CONTENT);
+    assert!(debut.elapsed() < std::time::Duration::from_millis(1500), "{:?}", debut.elapsed());
+}
+
+#[tokio::test]
+async fn les_essais_repartis_passent_un_par_un_dans_une_file_courte() {
+    let b = std::sync::Arc::new(banc("file"));
+    responsable(&b).await;
+    attaquer(&b).await;
+    let essais: Vec<_> = (0..20)
+        .map(|i| {
+            let b = b.clone();
+            tokio::spawn(async move { via(&b, &format!("10.8.{i}.1"), None, "/api/connexion", mauvais()).await })
+        })
+        .collect();
+    let mut refuses = 0;
+    for e in essais {
+        refuses += usize::from(e.await.unwrap() == StatusCode::TOO_MANY_REQUESTS);
+    }
+    assert!(refuses >= 10, "{refuses} refusés sur 20");
+}

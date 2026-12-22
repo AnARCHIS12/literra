@@ -1,6 +1,6 @@
 //! Mots de passe, sessions et frein contre les essais répétés.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -56,9 +56,11 @@ impl Frein {
         let mut essais = self.compteurs.lock().unwrap_or_else(|e| e.into_inner());
         essais.retain(|_, (_, depuis)| depuis.elapsed() < FENETRE);
         let cle = nom.to_ascii_lowercase();
-        // Table pleine : un nouveau venu est refusé plutôt que de grossir sans fin.
+        // Table pleine : le plus ancien compteur cède sa place, personne n'est refusé pour autant.
         if essais.len() >= COMPTEURS_MAXIMAUX && !essais.contains_key(&cle) {
-            return false;
+            if let Some(ancien) = essais.iter().min_by_key(|(_, (_, depuis))| *depuis).map(|(k, _)| k.clone()) {
+                essais.remove(&ancien);
+            }
         }
         let (n, _) = essais.entry(cle).or_insert((0, Instant::now()));
         *n += 1;
@@ -67,5 +69,38 @@ impl Frein {
 
     pub fn oublier(&self, nom: &str) {
         self.compteurs.lock().unwrap_or_else(|e| e.into_inner()).remove(&nom.to_ascii_lowercase());
+    }
+}
+
+/// Couples adresse et nom qui ont déjà réussi à se connecter depuis le démarrage.
+#[derive(Default)]
+pub struct Connus(Mutex<HashSet<String>>);
+
+impl Connus {
+    pub fn retenir(&self, couple: &str) {
+        let mut connus = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if connus.len() >= COMPTEURS_MAXIMAUX {
+            connus.clear();
+        }
+        connus.insert(couple.to_ascii_lowercase());
+    }
+
+    pub fn contient(&self, couple: &str) -> bool {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).contains(&couple.to_ascii_lowercase())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_table_pleine_laisse_entrer_les_nouveaux_venus() {
+        let frein = Frein::nouveau(10);
+        for i in 0..COMPTEURS_MAXIMAUX {
+            assert!(frein.essayer(&format!("robot-{i}")));
+        }
+        assert!(frein.essayer("louise"));
+        assert!(frein.compteurs.lock().unwrap().len() <= COMPTEURS_MAXIMAUX);
     }
 }
