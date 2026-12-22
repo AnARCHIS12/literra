@@ -1,11 +1,12 @@
 //! API JSON de l'application.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
+use axum::http::{header, Extensions, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
@@ -13,7 +14,7 @@ use axum::{Json, Router};
 use littera_langue::{Application, Entite, Genre, Public};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use tokio::sync::Semaphore;
+use tokio::sync::{Mutex, OnceCell, Semaphore};
 
 use crate::comptes::{self, Frein};
 use crate::donnees::{Base, Compte, Ligne};
@@ -41,15 +42,34 @@ pub struct Etat {
     images: PathBuf,
     code: Option<String>,
     reglages: Reglages,
-    connexions: Frein,
+    par_adresse: Frein,
+    par_adresse_et_nom: Frein,
+    par_compte: Frein,
     inscriptions: Frein,
+    depots: Frein,
     hachages: Semaphore,
+    /// Garde ensemble le contrôle de la place et l'écriture d'une image.
+    depot: Mutex<()>,
+    leurre: OnceCell<String>,
 }
 
 impl Etat {
     pub fn nouveau(appli: Application, base: Base, images: PathBuf, code: Option<String>, reglages: Reglages) -> Arc<Self> {
-        let (connexions, inscriptions) = (Frein::nouveau(10), Frein::nouveau(30));
-        Arc::new(Self { appli, base, images, code, reglages, connexions, inscriptions, hachages: Semaphore::new(HACHAGES) })
+        Arc::new(Self {
+            appli,
+            base,
+            images,
+            code,
+            reglages,
+            par_adresse: Frein::nouveau(100),
+            par_adresse_et_nom: Frein::nouveau(10),
+            par_compte: Frein::nouveau(100),
+            inscriptions: Frein::nouveau(30),
+            depots: Frein::nouveau(60),
+            hachages: Semaphore::new(HACHAGES),
+            depot: Mutex::new(()),
+            leurre: OnceCell::new(),
+        })
     }
 }
 
@@ -111,6 +131,7 @@ async fn garde(State(etat): Partage, requete: Request, suite: Next) -> Response 
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
         ("x-robots-tag", "noindex, nofollow"),
+        ("cache-control", "private, no-store"),
     ] {
         reponse.headers_mut().insert(nom, HeaderValue::from_static(valeur));
     }
@@ -159,6 +180,15 @@ struct Identite {
     code: Option<String>,
 }
 
+/// Derrière un relais, toutes les personnes partagent son adresse.
+fn adresse(extensions: &Extensions) -> String {
+    extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string()).unwrap_or_default()
+}
+
+fn freiner(passe: bool) -> Result<(), Refus> {
+    passe.then_some(()).ok_or(Refus(StatusCode::TOO_MANY_REQUESTS, "attendre"))
+}
+
 async fn ouvrir_session(etat: &Etat, compte: i64) -> Result<Response, Refus> {
     let jeton = comptes::alea(32);
     etat.base.ouvrir_session(&comptes::empreinte_jeton(&jeton), compte, comptes::fin_de_session()).map_err(interne)?;
@@ -167,7 +197,7 @@ async fn ouvrir_session(etat: &Etat, compte: i64) -> Result<Response, Refus> {
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
 }
 
-async fn inscription(State(etat): Partage, Json(i): Json<Identite>) -> Result<Response, Refus> {
+async fn inscription(State(etat): Partage, extensions: Extensions, Json(i): Json<Identite>) -> Result<Response, Refus> {
     let nom = i.nom.trim();
     let trompeur = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
     if nom.chars().any(trompeur) || !(2..=40).contains(&nom.chars().count()) || !(10..=200).contains(&i.mot_de_passe.len()) {
@@ -177,8 +207,11 @@ async fn inscription(State(etat): Partage, Json(i): Json<Identite>) -> Result<Re
     if installation && (etat.code.is_none() || i.code.as_deref().map(str::trim) != etat.code.as_deref()) {
         return Err(Refus(StatusCode::FORBIDDEN, "code"));
     }
-    if !installation && !etat.inscriptions.essayer("") {
-        return Err(Refus(StatusCode::TOO_MANY_REQUESTS, "attendre"));
+    if etat.base.empreinte(nom).map_err(interne)?.is_some() {
+        return Err(Refus(StatusCode::CONFLICT, "nom_pris"));
+    }
+    if !installation {
+        freiner(etat.inscriptions.essayer(&adresse(&extensions)))?;
     }
     let mot = i.mot_de_passe.clone();
     let _place = etat.hachages.acquire().await.map_err(interne)?;
@@ -188,26 +221,26 @@ async fn inscription(State(etat): Partage, Json(i): Json<Identite>) -> Result<Re
     ouvrir_session(&etat, compte).await
 }
 
-async fn connexion(State(etat): Partage, Json(i): Json<Identite>) -> Result<Response, Refus> {
+async fn connexion(State(etat): Partage, extensions: Extensions, Json(i): Json<Identite>) -> Result<Response, Refus> {
     let nom = i.nom.trim().to_owned();
     if nom.len() > 160 || i.mot_de_passe.len() > 200 {
         return Err(INVALIDE);
     }
-    let trouve = etat.base.empreinte(&nom).map_err(interne)?;
-    let compte = match trouve {
-        Some((id, empreinte)) => {
-            // Seuls les comptes existants ont un compteur : la mémoire reste bornée.
-            if !etat.connexions.essayer(&nom) {
-                return Err(Refus(StatusCode::TOO_MANY_REQUESTS, "attendre"));
-            }
-            let _place = etat.hachages.acquire().await.map_err(interne)?;
-            let mot = i.mot_de_passe;
-            tokio::task::spawn_blocking(move || comptes::verifier(&mot, &empreinte)).await.map_err(interne)?.then_some(id)
-        }
-        None => None,
+    // Le même frein s'applique que le compte existe ou non. L'adresse passe d'abord :
+    // elle borne le nombre de compteurs qu'une seule machine peut créer.
+    let couple = format!("{}\n{nom}", adresse(&extensions));
+    freiner(etat.par_adresse.essayer(&adresse(&extensions)))?;
+    freiner(etat.par_adresse_et_nom.essayer(&couple))?;
+    freiner(etat.par_compte.essayer(&nom))?;
+    let (compte, empreinte) = match etat.base.empreinte(&nom).map_err(interne)? {
+        Some((id, empreinte)) => (Some(id), empreinte),
+        None => (None, etat.leurre.get_or_try_init(|| async { comptes::leurre() }).await.map_err(interne)?.clone()),
     };
-    let compte = compte.ok_or(Refus(StatusCode::UNAUTHORIZED, "identifiants"))?;
-    etat.connexions.oublier(&nom);
+    let _place = etat.hachages.acquire().await.map_err(interne)?;
+    let mot = i.mot_de_passe;
+    let juste = tokio::task::spawn_blocking(move || comptes::verifier(&mot, &empreinte)).await.map_err(interne)?;
+    let compte = compte.filter(|_| juste).ok_or(Refus(StatusCode::UNAUTHORIZED, "identifiants"))?;
+    etat.par_adresse_et_nom.oublier(&couple);
     ouvrir_session(&etat, compte).await
 }
 
@@ -344,6 +377,19 @@ async fn rendre(State(etat): Partage, Path((sorte, id)): Path<(String, i64)>, en
     fait.then_some(StatusCode::NO_CONTENT).ok_or(Refus(StatusCode::FORBIDDEN, "interdit"))
 }
 
+/// Efface les images jamais rattachées à une fiche.
+fn purger_abandons(etat: &Etat) -> Result<(), Refus> {
+    for fichier in std::fs::read_dir(&etat.images).map_err(interne)? {
+        let fichier = fichier.map_err(interne)?;
+        let age = fichier.metadata().and_then(|m| m.modified()).map_err(interne)?.elapsed().unwrap_or_default();
+        let Ok(nom) = fichier.file_name().into_string() else { continue };
+        if age > images::DELAI_ABANDON && etat.base.sortes_avec(&nom).map_err(interne)?.is_empty() {
+            std::fs::remove_file(fichier.path()).map_err(interne)?;
+        }
+    }
+    Ok(())
+}
+
 /// Efface les images d'une ancienne version que plus aucune fiche ne montre.
 async fn oublier_images(etat: &Etat, avant: Option<String>) -> Result<(), Refus> {
     let Some(avant) = avant else { return Ok(()) };
@@ -371,8 +417,12 @@ fn place_prise(dossier: &std::path::Path) -> std::io::Result<u64> {
 
 async fn deposer(State(etat): Partage, entetes: HeaderMap, corps: Body) -> Result<Response, Refus> {
     // Les droits sont vérifiés avant de lire le corps en mémoire.
-    peut_deposer(&etat, moi(&etat, &entetes)?.as_ref())?;
+    let moi = moi(&etat, &entetes)?;
+    peut_deposer(&etat, moi.as_ref())?;
+    freiner(etat.depots.essayer(&moi.map_or(0, |c| c.id).to_string()))?;
     let octets = axum::body::to_bytes(corps, images::TAILLE_MAXIMALE).await.map_err(|_| INVALIDE)?;
+    let _seul = etat.depot.lock().await;
+    purger_abandons(&etat)?;
     if place_prise(&etat.images).map_err(interne)? + octets.len() as u64 > IMAGES_MAXIMALES {
         return Err(Refus(StatusCode::INSUFFICIENT_STORAGE, "plein"));
     }

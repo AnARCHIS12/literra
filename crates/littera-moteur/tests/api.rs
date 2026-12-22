@@ -191,14 +191,6 @@ async fn un_compte_voisin_ne_remet_pas_le_frein_a_zero() {
 }
 
 #[tokio::test]
-async fn les_noms_inconnus_ne_remplissent_pas_le_frein() {
-    let b = banc("inconnus");
-    for _ in 0..12 {
-        assert_eq!(connecter(&b, "Personne", "mauvais-mot-de-passe").await, StatusCode::UNAUTHORIZED);
-    }
-}
-
-#[tokio::test]
 async fn les_inscriptions_en_rafale_sont_freinees() {
     let b = banc("rafale");
     responsable(&b).await;
@@ -261,4 +253,81 @@ async fn sur_le_reseau_seuls_les_adresses_et_les_domaines_annonces_passent() {
     let r = Request::builder().method("POST").uri("/api/inscription").header("host", "livres.example").header("x-littera", "1").header("content-type", "application/json").body(Body::from(corps)).unwrap();
     let reponse = b.routeur.clone().oneshot(r).await.unwrap();
     assert!(reponse.headers()["set-cookie"].to_str().unwrap().ends_with("; Secure"));
+}
+
+async fn depuis(b: &Banc, ip: [u8; 4], chemin: &str, corps: Value) -> StatusCode {
+    let mut r = Request::builder().method("POST").uri(chemin).header("host", "localhost").header("x-littera", "1").header("content-type", "application/json").body(Body::from(corps.to_string())).unwrap();
+    r.extensions_mut().insert(axum::extract::ConnectInfo(std::net::SocketAddr::from((ip, 40_000))));
+    envoyer(b, r).await.statut
+}
+
+#[tokio::test]
+async fn un_tiers_ne_verrouille_pas_le_compte_d_une_autre_adresse() {
+    let b = banc("tiers");
+    responsable(&b).await;
+    let faux = json!({"nom": "Louise", "mot_de_passe": "mauvais-mot-de-passe"});
+    for _ in 0..12 {
+        depuis(&b, [10, 0, 0, 66], "/api/connexion", faux.clone()).await;
+    }
+    let juste = json!({"nom": "Louise", "mot_de_passe": "un-mot-de-passe-long"});
+    assert_eq!(depuis(&b, [10, 0, 0, 1], "/api/connexion", juste).await, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn un_nom_inconnu_est_traite_comme_un_nom_connu() {
+    let b = banc("enumeration");
+    responsable(&b).await;
+    let mut reponses = Vec::new();
+    for nom in ["Louise", "Personne"] {
+        let mut suite = Vec::new();
+        for _ in 0..12 {
+            suite.push(connecter(&b, nom, "mauvais-mot-de-passe").await);
+        }
+        reponses.push(suite);
+    }
+    assert_eq!(reponses[0], reponses[1]);
+}
+
+#[tokio::test]
+async fn les_inscriptions_d_une_adresse_ne_bloquent_pas_les_autres() {
+    let b = banc("inscriptions-ip");
+    responsable(&b).await;
+    let corps = |nom: String| json!({"nom": nom, "mot_de_passe": "un-mot-de-passe-long"});
+    for i in 0..31 {
+        depuis(&b, [10, 0, 0, 66], "/api/inscription", corps(format!("robot-{i}"))).await;
+    }
+    assert_eq!(depuis(&b, [10, 0, 0, 1], "/api/inscription", corps("Emma".into())).await, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn les_images_abandonnees_sont_effacees_apres_un_delai() {
+    let b = banc("abandon");
+    let c = responsable(&b).await;
+    let vieille = deposer(&b, &c).await;
+    let chemin = b.dossier.join("images").join(&vieille);
+    let fichier = std::fs::File::options().write(true).open(&chemin).unwrap();
+    fichier.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200)).unwrap();
+    let recente = deposer(&b, &c).await;
+    assert!(!chemin.exists());
+    assert!(b.dossier.join("images").join(recente).exists());
+}
+
+#[tokio::test]
+async fn un_compte_ne_depose_pas_d_images_sans_fin() {
+    let b = banc("depots");
+    let c = responsable(&b).await;
+    let png = [b"\x89PNG\r\n\x1a\n".to_vec(), vec![0; 16]].concat();
+    let mut dernier = StatusCode::OK;
+    for _ in 0..61 {
+        dernier = appel(&b, "POST", "/api/images", Some(&c), png.clone()).await.statut;
+    }
+    assert_eq!(dernier, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn les_reponses_protegees_ne_sont_pas_gardees_en_cache() {
+    let b = banc("cache");
+    let r = Request::builder().uri("/api/appli").header("host", "localhost").body(Body::empty()).unwrap();
+    let reponse = b.routeur.clone().oneshot(r).await.unwrap();
+    assert_eq!(reponse.headers()["cache-control"], "private, no-store");
 }

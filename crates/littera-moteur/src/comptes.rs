@@ -24,6 +24,11 @@ pub fn fin_de_session() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) + DUREE_SESSION
 }
 
+/// Empreinte d'un mot de passe tiré au hasard : un nom inconnu coûte le même calcul qu'un vrai.
+pub fn leurre() -> Result<String, String> {
+    hacher(&alea(16))
+}
+
 pub fn hacher(mot_de_passe: &str) -> Result<String, String> {
     Argon2::default()
         .hash_password(mot_de_passe.as_bytes(), &SaltString::generate(&mut OsRng))

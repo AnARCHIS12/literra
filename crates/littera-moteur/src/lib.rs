@@ -31,5 +31,5 @@ pub async fn servir(ecoute: tokio::net::TcpListener, routeur: axum::Router) -> R
             eprintln!("Erreur Littéra : {e}");
         }
     };
-    axum::serve(ecoute, routeur).with_graceful_shutdown(fin).await.map_err(|e| format!("serveur : {e}"))
+    axum::serve(ecoute, routeur.into_make_service_with_connect_info::<std::net::SocketAddr>()).with_graceful_shutdown(fin).await.map_err(|e| format!("serveur : {e}"))
 }
