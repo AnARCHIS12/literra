@@ -1,31 +1,21 @@
 [workspace]
-members = [
-    ".",
-    "crates/littera-ast",
-    "crates/littera-lexer",
-    "crates/littera-parser",
-    "crates/littera-semantics",
-    "crates/littera-types",
-    "crates/littera-ir",
-    "crates/littera-codegen",
-    "crates/littera-runtime",
-]
+members = [".", "crates/littera-langue", "crates/littera-moteur"]
+exclude = ["legacy"]
 resolver = "2"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
 
 [package]
 name = "littera"
-version = "0.1.0"
-edition = "2021"
-description = "Compilateur du langage de programmation Littéra"
-license = "AGPL-3.0-or-later"
-
-[[bin]]
-name = "littera"
-path = "src/main.rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Écrire un texte, obtenir une application"
 
 [dependencies]
-littera-ast = { path = "crates/littera-ast" }
-littera-parser = { path = "crates/littera-parser" }
-littera-semantics = { path = "crates/littera-semantics" }
-littera-ir = { path = "crates/littera-ir" }
-littera-codegen = { path = "crates/littera-codegen" }
+littera-langue = { path = "crates/littera-langue" }
+littera-moteur = { path = "crates/littera-moteur" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }

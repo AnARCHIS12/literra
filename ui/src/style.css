@@ -1,0 +1,36 @@
+:root { --accent: #b91c1c; --fond: #0b0b0d; --carte: #16161a; --bord: #2c2c33; --texte: #f1f1f3; --doux: #a3a3ad; color-scheme: dark; }
+:root[data-sombre='false'] { --fond: #f6f6f4; --carte: #ffffff; --bord: #d8d8d3; --texte: #18181b; --doux: #55555e; color-scheme: light; }
+:root[data-teinte='verte'] { --accent: #047857; }
+:root[data-teinte='bleue'] { --accent: #1d4ed8; }
+:root[data-teinte='violette'] { --accent: #6d28d9; }
+:root[data-teinte='orange'] { --accent: #c2410c; }
+:root[data-teinte='jaune'] { --accent: #a16207; }
+:root[data-teinte='rose'] { --accent: #be185d; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--fond); color: var(--texte); font: 16px/1.5 system-ui, -apple-system, sans-serif; padding-bottom: env(safe-area-inset-bottom); }
+.entete { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px clamp(12px, 4vw, 40px); border-bottom: 3px solid var(--accent); }
+h1 { font-size: clamp(1.3rem, 4vw, 1.9rem); }
+h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px clamp(12px, 4vw, 40px); display: grid; gap: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 14px; min-height: 44px; }
+button { cursor: pointer; }
+button.fort { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.actions, .barre { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.barre input { flex: 1 1 220px; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 16px; }
+.formulaire { display: grid; gap: 12px; }
+.formulaire input, .formulaire textarea { display: block; width: 100%; background: var(--fond); }
+.acces { width: min(420px, 100%); justify-self: center; }
+.etiquette::first-letter, dt::first-letter, h2::first-letter { text-transform: uppercase; }
+.etiquette { display: block; }
+.grille { list-style: none; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+.grille li { display: flex; flex-direction: column; gap: 10px; }
+.couverture { width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: var(--fond); border-radius: 8px; }
+.apercu { max-width: 140px; margin-top: 8px; border-radius: 6px; }
+dt, small, .moi, .vide { color: var(--doux); }
+dt { font-size: 0.85rem; }
+dd { overflow-wrap: anywhere; white-space: pre-line; }
+.statut { font-weight: 600; margin-top: auto; }
+.statut.pris { color: var(--doux); }
+.erreur { color: var(--texte); border-left: 4px solid var(--accent); padding: 8px 12px; background: var(--carte); }

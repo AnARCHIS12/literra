@@ -1,0 +1,10 @@
+application "La bibliothèque du quartier"
+
+Il y a des livres. Chaque livre a un titre, un auteur
+et une couverture.
+
+Tout le monde peut consulter et chercher les livres.
+Les membres peuvent emprunter un livre.
+Un livre emprunté n'est plus disponible.
+
+L'ambiance est rouge et noire.

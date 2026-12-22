@@ -1,51 +1,84 @@
 # Littéra
 
-Littéra est un langage de programmation dont le code source est écrit comme un texte littéraire structuré.
+<p align="center"><img src="docs/assets/logo.svg" alt="Littéra" width="96"></p>
 
-Le fichier .lit est un véritable programme : le compilateur l'analyse et produit un exécutable natif.
+Verku tekston, ricevu aplikaĵon: Littéra legas literaturecan tekston kaj malfermas veran retaplikaĵon.
+Sen artefarita inteligenteco, sen ekstera servo: la sama teksto ĉiam donas la saman aplikaĵon.
 
-## Premier programme
+![stato: frua](docs/assets/etat.svg) ![version 0.2.0](docs/assets/version.svg) ![AGPL-3.0](docs/assets/licence.svg) ![Linux, Rust](docs/assets/systeme.svg)
 
-    application "Bonjour"
+[Français](docs/i18n/README.fr.md) · [English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md)
 
-    Lorsque l'application commence,
-    elle affiche "Bonjour, monde !".
+## Rapida komenco
 
-Compilation :
+```bash
+git clone https://github.com/AnARCHIS12/literra && cd literra && cargo run --release -- ouvrir exemples/bibliotheque.lit
+```
 
-    cargo run -- construire examples/bonjour.lit
-    ./examples/bonjour
+Bezonata: Rust (cargo) kaj Linukso. La terminalo montras kodon por krei la konton de la respondeculo.
 
-Ou avec un nom de sortie explicite :
+## La teksto estas la programo
 
-    cargo run -- compiler examples/bonjour.lit --sortie bonjour
+```text
+application "La bibliothèque du quartier"
 
-## Interaction
+Il y a des livres. Chaque livre a un titre, un auteur
+et une couverture.
 
-    application "Salutation"
+Tout le monde peut consulter et chercher les livres.
+Les membres peuvent emprunter un livre.
+Un livre emprunté n'est plus disponible.
 
-    Lorsque l'application commence,
-    elle demande "Comment vous appelez-vous ?" et mémorise la réponse dans "nom".
-    elle affiche "Bonjour, {nom} !".
+L'ambiance est rouge et noire.
+```
 
-Puis :
+La frazoj de versio 0.2 estas skribataj en la franca. Ĉiuj konataj turnoj: [docs/tournures.md](docs/tournures.md). Nekomprenata frazo estas citata kun sia linio kaj propono.
 
-    cargo run -- construire examples/salutation.lit
-    ./examples/salutation
+![La aplikaĵo de la kvartala biblioteko](docs/assets/bibliotheque.jpg)
 
-## Commandes
+## Funkcioj
 
-    littera vérifier programme.lit
-    littera construire programme.lit
-    littera compiler programme.lit --sortie mon_programme
-    littera --version
+| Funkcio | Stato |
+|---|---|
+| Listoj, kartoj kun bildoj, serĉo | preta |
+| Kontoj, rajtoj laŭ la teksto | preta |
+| Pruntado kaj redonado | preta |
+| Interfaco en EO, FR, EN, ES | preta |
+| Malgranda loka modelo por nekonataj frazoj | planita |
+| Tekstoj en EO, EN, ES | planita |
 
-La version 0.1 cible Linux et utilise Rust comme backend natif. L'auteur du programme Littéra n'écrit pas de Rust.
+## Komandoj kaj agordo
 
-## Principes
+```text
+littera verifier <teksto.lit>
+littera ouvrir <teksto.lit> [--port 8080] [--hote 127.0.0.1] [--domaine <nomo>] [--https] [--sans-navigateur]
+```
 
-- Le texte Littéra est le code source.
-- La grammaire est déterministe.
-- Les erreurs sont expliquées en français.
-- Le compilateur ne dépend d'aucun framework externe.
-- Le langage pourra évoluer vers les données, conditions, fonctions, fichiers, réseau, interfaces et plusieurs backends.
+La datumoj estas en la dosierujo `<teksto>.donnees/` apud la teksto: savkopiu ĝin. Defaŭlte nur via komputilo atingas la aplikaĵon. Kun `--hote 0.0.0.0` la loka reto atingas ĝin, sen ĉifrado; por Interreto, metu ĝin malantaŭ HTTPS-aliron. Ĉiu povas krei membran konton.
+
+## Kongrueco
+
+| Sistemo | Stato |
+|---|---|
+| Linukso | testita (Fedora) |
+| Windows, macOS | ne testitaj |
+
+## Strukturo
+
+```text
+src/                      littera (CLI)
+crates/littera-langue/    teksto -> priskribo de la aplikaĵo
+crates/littera-moteur/    servilo, datumoj, kontoj
+ui/                       retinterfaco (Vue 3), kunmetita en ui/dist
+exemples/                 ekzemplaj tekstoj
+docs/                     vizio, turnoj, tradukoj
+legacy/compilateur-rust/  la unua versio, konservita
+```
+
+## Kontribui
+
+Nova turno estas la plej utila helpo: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Permesilo
+
+AGPL-3.0-or-later. [LICENSE](LICENSE)
